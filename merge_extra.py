@@ -25,8 +25,14 @@ from datetime import datetime, timezone
 import merge as m  # 复用主脚本的 fetch / parse / load_allowlist / SAFETY_ALLOW
 
 
-def load_base_exclusions(urls: list[str], local_path: str | None) -> set[str]:
-    """加载主订阅域名作为排除集；优先本地文件，否则从 URL 抓取。"""
+def load_base_exclusions(
+    urls: list[str], local_path: str | None
+) -> tuple[set[str], set[str]]:
+    """加载主订阅的屏蔽集与放行集；优先本地文件，否则从 URL 抓取。
+
+    放行集必须一并纳入排除：主订阅标为 @@ 的域名（上游例外 + allowlist），
+    补充订阅不得再屏蔽，否则两条订阅互相打架，"零重复"也不成立。
+    """
     text = None
     if local_path and os.path.exists(local_path):
         with open(local_path, encoding="utf-8", errors="ignore") as f:
@@ -34,15 +40,19 @@ def load_base_exclusions(urls: list[str], local_path: str | None) -> set[str]:
     if text is None:
         text, used = m.fetch(urls)
         print(f"[base] 主订阅排除集来源：{used}")
-    base, _allow, _st = m.parse(text)
-    # 兜底：直接扫所有 ||domain^ 行，防止主列表格式变化导致漏排除
+    base, allow, _st = m.parse(text)
+    # 兜底：直接扫行，防止主列表格式变化导致漏排除
     for line in text.splitlines():
         s = line.strip()
-        if s.startswith("||") and s.endswith("^") and not s.startswith("@@"):
+        if s.startswith("@@||") and s.endswith("^"):
+            d = s[4:-1].strip(".").lower()
+            if m.DOMAIN_RE.match(d):
+                allow.add(d)
+        elif s.startswith("||") and s.endswith("^") and not s.startswith("@@"):
             d = s[2:-1].strip(".").lower()
             if m.DOMAIN_RE.match(d):
                 base.add(d)
-    return base
+    return base, allow
 
 
 def main() -> int:
@@ -79,8 +89,12 @@ def main() -> int:
 
     print("[base] 正在加载主订阅排除集 ...")
     try:
-        base = load_base_exclusions(args.base_urls, args.base_local)
-        print(f"[base] 主订阅共 {len(base)} 个域名（这些不会出现在补充列表里）")
+        base, base_allow = load_base_exclusions(args.base_urls, args.base_local)
+        print(
+            f"[base] 主订阅屏蔽 {len(base)} + 放行 {len(base_allow)}，"
+            f"合计排除 {len(base | base_allow)} 条（均不会出现在补充列表里）"
+        )
+        base |= base_allow  # 主订阅放行的域名，补充一律不再屏蔽
     except Exception as exc:  # noqa: BLE001
         print(f"[FATAL] 无法加载主订阅排除集，拒绝生成（避免与主列表重复）：{exc}", file=sys.stderr)
         return 2
