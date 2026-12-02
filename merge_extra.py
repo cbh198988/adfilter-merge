@@ -65,6 +65,11 @@ def main() -> int:
         help="主订阅地址，用作排除集",
     )
     ap.add_argument("--base-local", default=None, help="本地主订阅文件路径（优先于 URL）")
+    ap.add_argument(
+        "--custom-domains",
+        default="custom-domains.txt",
+        help="手动追加的域名清单（真实存在、主订阅未覆盖），仍受白名单/裸域约束",
+    )
     args = ap.parse_args()
 
     import json
@@ -107,6 +112,13 @@ def main() -> int:
     overlap = all_block & base
     all_block -= overlap
     print(f"[dedupe] 与主订阅重复 {len(overlap)} 条，已剔除")
+
+    # 1b) 手动追加域名（真实存在、主订阅与各源均未覆盖的漏网域名）
+    custom = m.load_allowlist(args.custom_domains)  # 复用纯域名解析器
+    if custom:
+        added_custom = custom - base - all_block  # 已在主订阅/已收录的不重复加
+        all_block |= added_custom
+        print(f"[custom] 手动清单 {len(custom)} 条，实际追加 {len(added_custom)} 条: {', '.join(sorted(added_custom)) or '无'}")
 
     # 2) 白名单：共用白名单 + 补充专用白名单 + 内置安全白名单
     ext = m.load_allowlist(args.allowlist)

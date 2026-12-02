@@ -16,6 +16,7 @@ on:
       - "merge.py"
       - "allowlist.txt"
       - "allowlist-extra.txt"
+      - "custom-domains.txt"
       - ".github/workflows/merge-extra.yml"
 
 permissions:
