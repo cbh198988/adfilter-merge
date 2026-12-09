@@ -1,5 +1,19 @@
-! 补充订阅手动追加域名（真实存在、广告/统计性质、主订阅与 5 源均未覆盖）
+! 补充订阅手动追加域名（真实存在、广告/统计性质、主订阅与各源均未覆盖）
 ! 格式：每行一个纯域名，或 ||domain^ 。! 与 # 开头为注释。
-! 经 2026-12-02 DNS 实测：以下域名均可正常解析，为字节系广告/埋点域名。
+
+! --- 字节系广告/埋点（2026-12-02 DNS 实测可解析） ---
 track.snssdk.com
 metrics.snssdk.com
+
+! --- 来源：lifeiyu-44/hongguo-ad-skipper 内置名单 AdDomains.kt ---
+! 2026-12-09 核对：该名单 45 条，已有 40 条，以下 5 条为补充
+! splash.click          实测为 Namecheap 停放页（域名已废，保留以防复活）
+! pangolin-sdk-tos.com  实测 NXDOMAIN（同组 pangle.io / pangle.cn 已在主订阅）
+! mbridge.com           实测可访问，Mintegral 关联域（mintegral.com 已在主订阅）
+! mintegral.cn          实测 NXDOMAIN
+! ads.unitychina.cn     实测解析正常，Unity 中国广告端点
+splash.click
+pangolin-sdk-tos.com
+mbridge.com
+mintegral.cn
+ads.unitychina.cn
